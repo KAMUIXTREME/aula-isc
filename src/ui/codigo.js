@@ -17,7 +17,7 @@ export function resaltar(codigo, lenguaje = 'javascript') {
   for (const match of texto.matchAll(re)) {
     const frag = match[0];
     html += esc(texto.slice(i, match.index));
-    let clase = 'num';
+    let clase = 'tok-num';
     if (frag.startsWith('//') || frag.startsWith('#') || frag.startsWith('--')) clase = 'com';
     else if (frag.startsWith('"') || frag.startsWith("'")) clase = 'str';
     else if (!/^\d/.test(frag)) clase = 'kw';

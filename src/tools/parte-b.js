@@ -230,7 +230,7 @@ export function montarPlanificador(raiz) {
     ordenSjf.forEach((p, k) => { e2[p.i] = e2bruto[k]; });
     const rr = rrEspera(r, 2);
     const prom = (arr) => (arr.reduce((s, n) => s + n, 0) / arr.length).toFixed(2);
-    const colores = ['#0b4fc4', '#101114', '#5e6878'];
+    const colores = ['#0b4fc4', '#083a8f', '#1558b0'];
     const total = rr.gantt.reduce((s, g) => s + g.uso, 0);
     raiz.querySelector('[data-out]').innerHTML = `
       <p>Espera FCFS: ${e1.join(', ')}. Promedio ${prom(e1)}.</p>

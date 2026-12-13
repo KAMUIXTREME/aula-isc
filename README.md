@@ -13,7 +13,7 @@ Ese material lista las materias y no trae temarios. Las unidades y los temas se 
 ## Qué incluye
 
 - Navegación por semestre, materia, unidad y tema, con menú lateral, acordeones y buscador.
-- Tema claro y oscuro en blanco, azul y negro.
+- Fondo blanco fijo, encabezados y acentos en azul, y texto negro. No hay modo oscuro.
 - En cada tema: explicación por pasos, ejemplo resuelto, diagrama o fórmula cuando aplica, código con resaltado, resumen, glosario, errores comunes, lecturas con enlaces reales y, cuando hay video, un embed de YouTube.
 - Lectura en voz alta con la Web Speech API (`es-MX`) y control de velocidad.
 - Una herramienta interactiva por materia (ordenamiento, matrices, SQL en el navegador, subredes, autómatas, planificación de CPU, y otras).

@@ -4,7 +4,6 @@ const CLAVE = 'aula-isc-v1';
 
 function base() {
   return {
-    temaVisual: 'sistema',
     voz: 1,
     temas: {},
     racha: { fecha: '', dias: 0, mejor: 0 },
@@ -26,6 +25,7 @@ export function cargarEstado() {
     const crudo = localStorage.getItem(CLAVE);
     if (!crudo) return base();
     const dato = JSON.parse(crudo);
+    delete dato.temaVisual;
     return { ...base(), ...dato, racha: { ...base().racha, ...(dato.racha || {}) }, stats: { ...base().stats, ...(dato.stats || {}) }, llm: { ...base().llm, ...(dato.llm || {}) } };
   } catch {
     return base();
@@ -36,12 +36,12 @@ export function guardarEstado(estado) {
   localStorage.setItem(CLAVE, JSON.stringify(estado));
 }
 
-export function aplicarTema(estado) {
-  const sistema = globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
-  const tema = estado.temaVisual === 'sistema' ? sistema : estado.temaVisual;
-  document.documentElement.dataset.tema = tema;
+export function aplicarTema() {
+  const root = document.documentElement;
+  root.dataset.tema = 'claro';
+  root.style.colorScheme = 'light';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = tema === 'oscuro' ? '#0c0e12' : '#0b4fc4';
+  if (meta) meta.content = '#0b4fc4';
 }
 
 export function idTema(materiaId, temaId) {

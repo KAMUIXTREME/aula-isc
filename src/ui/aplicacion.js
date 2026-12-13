@@ -10,6 +10,7 @@ import { esc, normalizar } from '../lib/util.js';
 import { crearEjercicioDeMateria, respuestaCorrecta } from '../lib/ejercicios.js';
 import { nuevaSemilla } from '../lib/rng.js';
 import { lectura } from '../lib/recursos.js';
+import { htmlLeccion, partesVoz } from './leccion.js';
 
 const estado = cargarEstado();
 let limpiarVista = () => {};
@@ -57,7 +58,6 @@ function plantillaBase() {
       </div>
       <div class="acciones">
         <a class="boton secundario" href="#/progreso">Progreso ${general.pct}%</a>
-        <button type="button" class="icono-btn" data-tema aria-label="Cambiar tema claro u oscuro">◐</button>
       </div>
     </header>
     <div class="velo" data-velo></div>
@@ -90,17 +90,8 @@ function cerrarMenu() {
   document.querySelector('[data-velo]')?.classList.remove('activo');
 }
 
-function textoVoz(tema) {
-  const partes = [tema.titulo, ...(tema.objetivos || [])];
-  tema.pasos.forEach((p) => partes.push(`${p.titulo}. ${p.texto}`));
-  if (tema.ejemplo) {
-    partes.push(`Ejemplo. ${tema.ejemplo.titulo}. ${tema.ejemplo.enunciado}`);
-    tema.ejemplo.pasos.forEach((p) => partes.push(p));
-    partes.push(`Resultado. ${tema.ejemplo.resultado}`);
-  }
-  partes.push('Resumen.');
-  tema.resumen.forEach((r) => partes.push(r));
-  return partes.join(' ');
+function textoVoz(materia, unidad, tema) {
+  return partesVoz(materia, unidad, tema, HERRAMIENTAS[materia.herramienta]).join(' ');
 }
 
 function hablar(texto) {
@@ -322,9 +313,15 @@ function paginaTema(materiaId, temaId) {
   const { materia, unidad, tema } = hallado;
   marcarVisto(estado, materia.id, tema.id);
   const { anterior, siguiente } = vecinos(materia.id, tema.id);
-  const pasos = tema.pasos.map((p, i) => `<li class="paso"><span class="num">${i + 1}</span><div><h3>${esc(p.titulo)}</h3><p>${esc(p.texto)}</p></div></li>`).join('');
-  const codigo = tema.codigo ? `<figure class="codigo"><figcaption><span>${esc(tema.codigo.lenguaje)}</span><button type="button" class="boton secundario" data-copiar>Copiar</button></figcaption><pre><code>${resaltar(tema.codigo.fuente, tema.codigo.lenguaje)}</code></pre></figure>${tema.codigo.nota ? `<p class="nota">${esc(tema.codigo.nota)}</p>` : ''}` : '';
+  const codigo = tema.codigo ? `<section class="seccion"><h2>Código del tema</h2><figure class="codigo"><figcaption><span>${esc(tema.codigo.lenguaje)}</span><button type="button" class="boton secundario" data-copiar>Copiar</button></figcaption><pre><code>${resaltar(tema.codigo.fuente, tema.codigo.lenguaje)}</code></pre></figure>${tema.codigo.nota ? `<p class="nota">${esc(tema.codigo.nota)}</p>` : ''}</section>` : '';
   const dominado = estado.temas[idTema(materia.id, tema.id)]?.estado === 'dominado';
+  const leccion = htmlLeccion({
+    materia,
+    unidad,
+    tema,
+    herramienta: HERRAMIENTAS[materia.herramienta],
+    ejercicioHtml: bloqueEjercicio(materia.id),
+  });
   return `<article class="lectura tema">
     <p class="migas"><a href="#/">Inicio</a> · <a href="#/semestre/${materia.semestre}">Semestre ${materia.semestre}</a> · <a href="#/materia/${materia.id}">${esc(materia.nombre)}</a> · Unidad ${unidad.numero}</p>
     <h1>${esc(tema.titulo)}</h1>
@@ -334,21 +331,11 @@ function paginaTema(materiaId, temaId) {
       <button type="button" class="boton secundario" data-detener>Detener</button>
       <label>Velocidad <input type="range" min="0.7" max="1.4" step="0.1" value="${estado.voz}" data-vel /></label>
     </div>
-    <h2>Qué vas a poder hacer</h2>
-    <ul>${(tema.objetivos || []).map((o) => `<li>${esc(o)}</li>`).join('')}</ul>
-    <h2>Explicación, paso a paso</h2>
-    <ol class="pasos">${pasos}</ol>
-    ${tema.diagrama ? `<h2>Diagrama</h2>${dibujar(tema.diagrama)}` : ''}
-    <section class="ejemplo panel"><h2>Ejemplo resuelto</h2><h3>${esc(tema.ejemplo.titulo)}</h3><p>${esc(tema.ejemplo.enunciado)}</p><ol>${tema.ejemplo.pasos.map((p) => `<li>${esc(p)}</li>`).join('')}</ol><p><strong>Resultado:</strong> ${esc(tema.ejemplo.resultado)}</p></section>
+    ${leccion}
+    ${tema.diagrama ? `<section class="seccion"><h2>Diagrama</h2>${dibujar(tema.diagrama)}</section>` : ''}
     ${codigo}
-    <section class="resumen"><h2>Resumen</h2><ul>${tema.resumen.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></section>
-    <section class="glosario"><h2>Glosario</h2>${tema.glosario.map((g) => `<div class="termino"><dt>${esc(g.termino)}</dt><dd>${esc(g.definicion)}</dd></div>`).join('')}</section>
-    <section class="errores"><h2>Errores comunes</h2><ul>${tema.errores.map((e) => `<li><span class="mal">${esc(e.mal)}</span> → ${esc(e.bien)}. ${esc(e.porque)}</li>`).join('')}</ul></section>
-    ${bloqueEjercicio(materia.id)}
-    <section class="wiki panel" data-wiki><h2>En Wikipedia</h2><p class="nota">Cargando resumen…</p></section>
-    <section class="lecturas"><h2>Qué leer</h2><ul>${tema.lecturas.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noreferrer">${esc(l.titulo)}</a> · ${esc(l.autor)} · ${esc(l.tipo)}</li>`).join('')}</ul></section>
-    ${tema.video ? `<section><h2>Video</h2><p>${esc(tema.video.titulo)} · ${esc(tema.video.canal)}</p><div class="video-marco"><iframe src="https://www.youtube-nocookie.com/embed/${esc(tema.video.id)}" title="${esc(tema.video.titulo)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div></section>` : ''}
-    <section><h2>Tarjetas de este tema</h2><ul>${tema.tarjetas.map((t) => `<li><strong>${esc(t.frente)}</strong> ${esc(t.reverso)}</li>`).join('')}</ul><p><a href="#/tarjetas">Repasar con repetición espaciada</a></p></section>
+    <section class="wiki panel seccion" data-wiki><h2>En Wikipedia</h2><p class="nota">Cargando resumen…</p></section>
+    <section class="seccion"><h2>Tarjetas de este tema</h2><ul>${tema.tarjetas.map((t) => `<li><strong>${esc(t.frente)}</strong> ${esc(t.reverso)}</li>`).join('')}</ul><p><a href="#/tarjetas">Repasar con repetición espaciada</a></p></section>
     ${tema.puente ? `<div class="aviso">${esc(tema.puente)}</div>` : ''}
     <div class="controles">
       <button type="button" class="boton" data-dom>${dominado ? 'Quitar de dominados' : 'Ya lo entiendo'}</button>
@@ -361,7 +348,7 @@ function paginaTema(materiaId, temaId) {
 function engancharTema(raiz, materiaId, temaId) {
   const hallado = temaPorId(materiaId, temaId);
   if (!hallado) return;
-  const { materia, tema } = hallado;
+  const { materia, unidad, tema } = hallado;
   const leer = raiz.querySelector('[data-leer]');
   leer?.addEventListener('click', () => {
     if (!window.speechSynthesis) {
@@ -369,7 +356,7 @@ function engancharTema(raiz, materiaId, temaId) {
       return;
     }
     if (window.speechSynthesis.paused) { window.speechSynthesis.resume(); return; }
-    hablar(textoVoz(tema));
+    hablar(textoVoz(materia, unidad, tema));
   });
   raiz.querySelector('[data-pausa]')?.addEventListener('click', () => {
     if (!window.speechSynthesis) return;
@@ -412,9 +399,9 @@ function paginaProgreso() {
   }).join('');
   const examenes = (estado.examenes || []).slice(-8).reverse().map((e) => `<li>${esc(e.materia)} unidad ${e.unidad}: ${e.aciertos}/${e.total}</li>`).join('') || '<li>Todavía no haces un examen de unidad.</li>';
   return `<div class="ancho"><h1>Progreso</h1>
-    <div class="kpis"><article class="kpi"><b>${general.pct}%</b><span>de los temas</span></article><article class="kpi"><b>${estado.racha.dias || 0}</b><span>racha actual</span></article><article class="kpi"><b>${estado.stats.aciertos}/${estado.stats.intentos}</b><span>ejercicios correctos</span></article></div>
+    <div class="kpis kpis-fila"><article class="kpi"><b>${general.pct}%</b><span>de los temas</span></article><article class="kpi"><b>${estado.racha.dias || 0}</b><span>racha actual</span></article><article class="kpi"><b>${estado.stats.aciertos}/${estado.stats.intentos}</b><span>ejercicios correctos</span></article></div>
     <h2>Por materia</h2>
-    <div class="tabla-wrap"><table><thead><tr><th>Materia</th><th>Semestre</th><th>Temas</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>
+    <div class="tabla-wrap"><table><thead><tr><th>Materia</th><th>Semestre</th><th>Temas</th><th>Avance</th></tr></thead><tbody>${filas}</tbody></table></div>
     <h2>Exámenes recientes</h2><ul>${examenes}</ul>
   </div>`;
 }
@@ -518,13 +505,7 @@ function engancharExamen(raiz, materiaId, unidadN) {
 
 function paginaAjustes() {
   return `<div class="lectura"><h1>Ajustes</h1>
-    <fieldset class="panel"><legend>Apariencia</legend>
-      <label class="campo">Tema <select data-apar>
-        <option value="sistema">Como el sistema</option>
-        <option value="claro">Claro</option>
-        <option value="oscuro">Oscuro</option>
-      </select></label>
-    </fieldset>
+    <p class="lead">El aula se lee en blanco, con acentos azules y texto negro. No hay modo oscuro: un clic no cambia el fondo.</p>
     <fieldset class="panel"><legend>Modelo para ejercicios extra</legend>
       <p>Opcional. La clave se guarda solo en este navegador (<code>localStorage</code>) y se envía únicamente al endpoint que tú escribas. Si la dejas vacía, los generadores de la página siguen completos.</p>
       <label class="campo">Endpoint <input data-base value="${esc(estado.llm.base)}" /></label>
@@ -541,13 +522,6 @@ function paginaAjustes() {
 }
 
 function engancharAjustes(raiz) {
-  const sel = raiz.querySelector('[data-apar]');
-  sel.value = estado.temaVisual;
-  sel.addEventListener('change', () => {
-    estado.temaVisual = sel.value;
-    guardar();
-    aplicarTema(estado);
-  });
   raiz.querySelector('[data-guardar-llm]').addEventListener('click', () => {
     const base = raiz.querySelector('[data-base]').value.trim();
     if (!/^https?:\/\//.test(base)) {
@@ -590,7 +564,8 @@ function render() {
   else if (ruta === 'ajustes') html = paginaAjustes();
   else html = '<p>Esa página no está. <a href="#/">Volver al inicio</a></p>';
   vista.innerHTML = html;
-  vista.focus();
+  window.scrollTo(0, 0);
+  vista.focus({ preventScroll: true });
   marcarActivo();
   cerrarMenu();
   if (ruta === 'tema') engancharTema(vista, a, b);
@@ -616,19 +591,13 @@ function buscar(q) {
 }
 
 export function iniciar(root) {
-  aplicarTema(estado);
+  aplicarTema();
   root.innerHTML = plantillaBase();
   document.querySelector('[data-menu]').addEventListener('click', () => {
     document.querySelector('[data-lateral]').classList.toggle('abierta');
     document.querySelector('[data-velo]').classList.toggle('activo');
   });
   document.querySelector('[data-velo]').addEventListener('click', cerrarMenu);
-  document.querySelector('[data-tema]').addEventListener('click', () => {
-    const actual = document.documentElement.dataset.tema;
-    estado.temaVisual = actual === 'oscuro' ? 'claro' : 'oscuro';
-    guardar();
-    aplicarTema(estado);
-  });
   const q = document.querySelector('#q');
   q.addEventListener('input', () => buscar(q.value));
   document.addEventListener('keydown', (ev) => {
